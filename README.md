@@ -6,14 +6,11 @@ All organization, product and signal names are fictional. The registry is an ill
 
 ## The idea: three levels
 
-```mermaid
-flowchart LR
-    O["<b>Level 1: OpenTelemetry semantic conventions</b><br/>standard names such as service.name and device.id<br/>owner: the OpenTelemetry project"]
-    G["<b>Level 2: organization/</b><br/>shared attributes, classes, policy and templates<br/>owner: the team that keeps the shared conventions"]
-    P["<b>Level 3: product/</b><br/>metrics, events and attributes of one product<br/>owner: the product team"]
-    O -->|extended by| G
-    G -->|extended by| P
-```
+| Level | Content | Owner |
+|---|---|---|
+| 1. OpenTelemetry semantic conventions | Standard names such as `service.name` and `device.id` | The OpenTelemetry project |
+| 2. [organization/](organization/) | Shared attributes, classes, policy and templates | The team that keeps the shared conventions |
+| 3. [product/](product/) | Metrics, events and attributes of one product | The product team |
 
 A product team writes only level 3. It references the names of the levels above, joins a class of the organization, and gets the checks and the generated files of the organization in return.
 
@@ -77,4 +74,3 @@ Docker Desktop, Python 3 and PowerShell on Windows are required. [stack/README.m
 | See what a product team writes | [product/README.md](product/README.md) |
 | See the generated files without running anything | [examples/generated/](examples/generated/) |
 | Run the steps, or see the Weaver command behind each step | [stack/README.md](stack/README.md) |
-| Know the limits of Weaver | [WALKTHROUGH.md, section "What Weaver does not do"](WALKTHROUGH.md#what-weaver-does-not-do) |
