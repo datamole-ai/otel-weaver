@@ -1,9 +1,9 @@
 """Prints short summaries of the files that the stack writes into the 'out' folder.
 
 Usage:
-  python tools/summary.py findings   the findings of Weaver per producer (out/findings.jsonl)
-  python tools/summary.py report     the statistics of the live-check report (out/report.json)
-  python tools/summary.py export     the signals in the local file and in the export file
+  python stack/summary.py findings   the findings of Weaver per producer (out/findings.jsonl)
+  python stack/summary.py report     the statistics of the live-check report (out/report.json)
+  python stack/summary.py export     the signals in the local file and in the export file
 """
 
 import json

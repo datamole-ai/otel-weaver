@@ -1,0 +1,8 @@
+whitespace_control:
+  trim_blocks: true
+  lstrip_blocks: true
+templates:
+  - template: alerts.yaml.j2
+    filter: "."
+    application_mode: single
+    file_name: alerts.yaml

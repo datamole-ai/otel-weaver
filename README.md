@@ -6,7 +6,7 @@ The stack runs on one machine with Docker Desktop. A simulator plays four produc
 
 ```mermaid
 flowchart LR
-    S[tools/simulate.py] -->|OTLP HTTP 4318| C[Collector]
+    S[stack/simulate.py] -->|OTLP HTTP 4318| C[Collector]
     C -->|everything| L[out/local.jsonl]
     C -->|all metrics| P[Prometheus with generated alert rules]
     C -->|copy, OTLP gRPC| W[Weaver live-check]
@@ -18,6 +18,8 @@ flowchart LR
     G --> C
     G --> P
 ```
+
+Two ways to read the repository without running it: [WALKTHROUGH.md](WALKTHROUGH.md) explains the concepts in seven stops, and [examples/generated/](examples/generated/) shows the files that Weaver generates from the registry.
 
 ## Requirements
 
@@ -41,8 +43,8 @@ Pinned versions: Weaver v0.28.0, Collector contrib 0.166.0, Prometheus v3.16.0, 
 
 | Step | Goal | What you see |
 |---|---|---|
-| `check` | One repository with three levels, checks on every change | The organization registry depends on OpenTelemetry, the product registry depends on the organization registry. The organization policy in `policies/organization` requires an owner, an export class, limits and the subsystem. The product policy in `policies/product` requires the product attributes. |
-| `generate` | Benefits from the classes without extra work | `generated/prometheus.alerts.yaml`, `generated/collector.export.filter.yaml` and `generated/catalog.md`, all written from the registry. |
+| `check` | One repository with three levels, checks on every change | The organization registry depends on OpenTelemetry, the product registry depends on the organization registry. The organization policy in `organization/policies` requires an owner, an export class, limits and the subsystem. The product policy in `product/policies` requires the product attributes. |
+| `generate` | Benefits from the classes without extra work | `generated/prometheus/alerts.yaml`, `generated/collector/export.filter.yaml` and `generated/docs/catalog.md`, all written from the registry. |
 | `up` | | Generates the files and starts the Collector, Weaver live-check and Prometheus. |
 | `send` | Accept all data on the device | Four producers send data. One conforms, one uses a wrong unit and a legacy label, two send signals that are not registered. |
 | `findings` | A reason to register | The findings of Weaver per producer, read from the OTLP logs that Weaver sends back. Each team gets its own list. |
@@ -50,33 +52,58 @@ Pinned versions: Weaver v0.28.0, Collector contrib 0.166.0, Prometheus v3.16.0, 
 | `export` | Only registered data leaves the system | Five signals are in the local file, three are in the export file. |
 | `alerts` | A parameter with limits gets alert rules | Six rules from two metrics. After `send -Fault` two rules of the supply voltage fire. |
 | `infer` | Low entry bar: Weaver drafts a registry from live data | `out/inferred/registry.yaml`. It copies the mistakes of the stream and has no descriptions and no owners. |
-| `change` | Checks on every change | The diff and the compatibility check of `registry/product-1.1`. The removed metric and the changed unit block the merge. |
+| `change` | Checks on every change | The diff and the compatibility check of `product/registry-1.1`. The removed metric and the changed unit block the merge. |
 | `emit` | | Weaver sends one conforming example of every registered signal. |
 | `package` | Publishing | The manifest and the resolved registry for a `schema_url`. |
 | `mcp` | AI agents look up what each name means | `.mcp.json` registers the Weaver MCP server for Claude Code in this folder. |
 
 Two things to try by hand:
 
-- Remove `owner: power-team` in `registry/product-1.0/product.yaml` and run `.\demo.ps1 check`. The policy reports `organization_owner_missing` and the exit code is 1.
+- Remove `owner: power-team` in `product/registry-1.0/metrics.yaml` and run `.\demo.ps1 check`. The policy reports `organization_owner_missing` and the exit code is 1.
 - Set `export: closed` on a metric, run `.\demo.ps1 generate`, then `docker compose restart collector`, `.\demo.ps1 send` and `.\demo.ps1 export`. The metric no longer reaches the export file.
 
 ## Folders
 
+The folders follow the levels. `organization/` and `product/` are what a real conventions repository would contain. `stack/` exists only to run the demonstrator.
+
 ```
-registry/organization/   level 2: what all products share (device identity, organization.subsystem.name)
-registry/product-1.0/    level 3: product specification, version 1.0.0
-registry/product-1.1/    a proposed change of the product specification, version 1.1.0
-policies/organization/   organization policy in Rego, knows only the names of the organization registry
-policies/product/        policy of the product
-templates/               Jinja templates for the alert rules, the export filter and the catalog
-collector/               configuration of the Collector (the broker)
-prometheus/              configuration of the local metric store
-tools/                   simulator and summary scripts
-generated/               written by 'demo.ps1 generate'
-out/                     written by the containers
+organization/            level 2, owned by the team that keeps the shared conventions
+  registry/              what all products share (device identity, organization.subsystem.name)
+  policies/              organization policy in Rego, applies to every product
+  templates/registry/    one template target per consumer: prometheus, collector, docs
+product/                 level 3, owned by the product team
+  registry-1.0/          product specification, version 1.0.0
+  registry-1.1/          a proposed change of the product specification, version 1.1.0
+  policies/              policy of the product
+stack/                   Collector and Prometheus configuration, simulator, summary script
+examples/generated/      a copy of the generated files, for readers who do not run anything
+.github/workflows/       the checks that run on every pull request
+generated/               written by 'demo.ps1 generate', not in the repository
+out/                     written by the containers, not in the repository
 ```
 
-`.\weaver.ps1` runs any Weaver command with the pinned release, for example `.\weaver.ps1 registry check -r registry/product-1.0 --v2`.
+Level 1, the OpenTelemetry semantic conventions, is not in the repository. The manifest of the organization registry names it as a dependency, and Weaver downloads it.
+
+## The Weaver commands behind the steps
+
+`demo.ps1` is a wrapper. These are the commands that it runs, and they work on any system with the Weaver binary or the Docker image. `.\weaver.ps1` runs any of them with the pinned release.
+
+| Step | Command |
+|---|---|
+| `check` | `weaver registry check -r organization/registry --v2` |
+| `check` | `weaver registry check -r product/registry-1.0 --v2 -p organization/policies -p product/policies` |
+| `generate` | `weaver registry generate -r product/registry-1.0 --v2 --templates organization/templates <target> generated/<target>`, once for each of `prometheus`, `collector` and `docs` |
+| `up` | `weaver registry live-check --registry=product/registry-1.0 --v2 --emit-otlp-logs ...`, see `docker-compose.yaml` |
+| `infer` | `weaver registry infer --output=/out/inferred ...`, see `docker-compose.yaml` |
+| `change` | `weaver registry diff -r product/registry-1.1 --baseline-registry product/registry-1.0 --v2` |
+| `change` | `weaver registry check -r product/registry-1.1 --baseline-registry product/registry-1.0 --v2 -p <compatibility policy of OpenTelemetry>` |
+| `emit` | `weaver registry emit -r product/registry-1.0 --v2 --endpoint http://collector:4317` |
+| `package` | `weaver registry package -r product/registry-1.0 --v2 -o out/package --resolved-registry-uri <url>` |
+| `mcp` | `weaver registry mcp -r product/registry-1.0 --v2` |
+
+## Checks on every change
+
+[.github/workflows/check.yaml](.github/workflows/check.yaml) runs both checks on every pull request. It also generates the outputs and compares them with [examples/generated/](examples/generated/), so the examples cannot go out of date. After a change of the registry or of a template, run `.\demo.ps1 generate` and copy `generated/` to `examples/generated/`.
 
 ## What Weaver does not do
 
@@ -90,7 +117,7 @@ out/                     written by the containers
 ## Notes for Windows
 
 - Explorer and `dir` show a size of 0 for the files in `out` while the Collector writes them. The content is there.
-- The filter `exclude = ["not_stable"]` in `.weaver.toml` hides these findings in the report but not in the OTLP logs. `tools/summary.py` skips them.
+- The filter `exclude = ["not_stable"]` in `.weaver.toml` hides these findings in the report but not in the OTLP logs. `stack/summary.py` skips them.
 - `demo.ps1` hides the warnings about the upstream OpenTelemetry files. Add `-Raw` to see the full output.
 - `.mcp.json` starts the MCP server through `weaver.ps1` with a relative path, so the AI client must start in the root folder of the repository.
 

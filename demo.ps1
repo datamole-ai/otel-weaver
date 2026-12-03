@@ -45,16 +45,19 @@ function Invoke-Weaver {
 
 function Step-Check {
     Write-Title "Level 2: organization registry (what all products share), depends on OpenTelemetry 1.45.0"
-    Invoke-Weaver registry check -r registry/organization --v2
+    Invoke-Weaver registry check -r organization/registry --v2
     Write-Title "Level 3: product registry, checked with the organization policy and the product policy"
-    Invoke-Weaver registry check -r registry/product-1.0 --v2 -p policies/organization -p policies/product
+    Invoke-Weaver registry check -r product/registry-1.0 --v2 -p organization/policies -p product/policies
 }
 
 function Step-Generate {
     Write-Title "Generate alert rules, the export filter and the catalog page from the registry"
     New-Item -ItemType Directory -Force generated, out | Out-Null
-    Invoke-Weaver registry generate -r registry/product-1.0 --v2 --templates templates ops generated
-    Get-ChildItem generated | ForEach-Object { Write-Host ("  generated/" + $_.Name) }
+    # One template target per consumer of the generated file.
+    foreach ($target in "prometheus", "collector", "docs") {
+        Invoke-Weaver registry generate -r product/registry-1.0 --v2 --templates organization/templates $target "generated/$target"
+    }
+    Get-ChildItem generated -Recurse -File | ForEach-Object { Write-Host ("  generated/" + $_.Directory.Name + "/" + $_.Name) }
 }
 
 function Step-Up {
@@ -69,7 +72,7 @@ function Step-Up {
 
 function Step-Send {
     Write-Title "Simulated producers send telemetry to the Collector"
-    $simArgs = @("tools/simulate.py", "--rounds", "$Rounds")
+    $simArgs = @("stack/simulate.py", "--rounds", "$Rounds")
     if ($Fault) { $simArgs += "--fault" }
     python @simArgs
     Start-Sleep -Seconds 3
@@ -77,7 +80,7 @@ function Step-Send {
 
 function Step-Findings {
     Write-Title "Findings of Weaver, returned as OTLP logs, per producer (out/findings.jsonl)"
-    python tools/summary.py findings
+    python stack/summary.py findings
 }
 
 function Step-Report {
@@ -85,13 +88,13 @@ function Step-Report {
     curl.exe -s -X POST localhost:4320/stop | Out-Null
     curl.exe -s localhost:4320/report -o out/report.json
     curl.exe -s -X POST localhost:4320/shutdown | Out-Null
-    python tools/summary.py report
+    python stack/summary.py report
     docker compose up -d --wait weaver 2>&1 | Out-Null
 }
 
 function Step-Export {
     Write-Title "Accept all data, export only registered data (out/local.jsonl and out/export.jsonl)"
-    python tools/summary.py export
+    python stack/summary.py export
 }
 
 function Step-Alerts {
@@ -107,7 +110,7 @@ function Step-Infer {
     docker compose stop weaver 2>&1 | Out-Null
     docker compose --profile infer up -d infer 2>&1 | Out-Null
     Start-Sleep -Seconds 6
-    python tools/simulate.py --rounds 2 --interval 1
+    python stack/simulate.py --rounds 2 --interval 1
     Start-Sleep -Seconds 6
     curl.exe -s -X POST localhost:4321/stop | Out-Null
     Start-Sleep -Seconds 3
@@ -119,23 +122,23 @@ function Step-Infer {
 }
 
 function Step-Change {
-    Write-Title "A proposed change: registry/product-1.1 (1.1.0) against registry/product-1.0 (1.0.0)"
+    Write-Title "A proposed change: product/registry-1.1 (1.1.0) against product/registry-1.0 (1.0.0)"
     Write-Host "The change sets the unit of the supply voltage to mV, removes the storage metric and adds a temperature metric."
-    Invoke-Weaver registry diff -r registry/product-1.1 --baseline-registry registry/product-1.0 --v2
+    Invoke-Weaver registry diff -r product/registry-1.1 --baseline-registry product/registry-1.0 --v2
     Write-Title "Compatibility policy of the OpenTelemetry project. Exit code 1 blocks the merge."
-    Invoke-Weaver registry check -r registry/product-1.1 --baseline-registry registry/product-1.0 --v2 -p $CompatPolicy
+    Invoke-Weaver registry check -r product/registry-1.1 --baseline-registry product/registry-1.0 --v2 -p $CompatPolicy
 }
 
 function Step-Emit {
     Write-Title "Weaver emits one conforming example of every registered signal"
-    Write-Host "> weaver registry emit -r registry/product-1.0 --v2 --endpoint http://collector:4317" -ForegroundColor DarkGray
-    docker run --rm --network weaver-poc_default -e HOME=/tmp -v "${PSScriptRoot}:/work" -w /work $WeaverImage registry emit -r registry/product-1.0 --v2 --endpoint http://collector:4317 2>&1 | Select-Object -Last 3
+    Write-Host "> weaver registry emit -r product/registry-1.0 --v2 --endpoint http://collector:4317" -ForegroundColor DarkGray
+    docker run --rm --network weaver-poc_default -e HOME=/tmp -v "${PSScriptRoot}:/work" -w /work $WeaverImage registry emit -r product/registry-1.0 --v2 --endpoint http://collector:4317 2>&1 | Select-Object -Last 3
     Start-Sleep -Seconds 3
 }
 
 function Step-Package {
     Write-Title "Package the registry for publishing at its schema_url (out/package)"
-    Invoke-Weaver registry package -r registry/product-1.0 --v2 -o out/package --resolved-registry-uri https://schemas.example.com/product/1.0.0/resolved.yaml
+    Invoke-Weaver registry package -r product/registry-1.0 --v2 -o out/package --resolved-registry-uri https://schemas.example.com/product/1.0.0/resolved.yaml
     if (Test-Path out/package/manifest.yaml) { Get-Content out/package/manifest.yaml }
 }
 
@@ -144,7 +147,7 @@ function Step-Mcp {
     Write-Host "The file .mcp.json registers the server 'weaver' for Claude Code in this folder."
     Write-Host "Start Claude Code here and ask, for example: 'What does product.power_supply.voltage mean and who owns it?'"
     Write-Host "Manual start (JSON-RPC on standard input and output):"
-    Write-Host "  .\weaver.ps1 registry mcp -r registry/product-1.0 --v2"
+    Write-Host "  .\weaver.ps1 registry mcp -r product/registry-1.0 --v2"
 }
 
 function Step-Down {

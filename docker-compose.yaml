@@ -7,7 +7,7 @@ services:
     command:
       - registry
       - live-check
-      - --registry=registry/product-1.0
+      - --registry=product/registry-1.0
       - --v2
       - --otlp-grpc-address=0.0.0.0
       - --otlp-grpc-port=4317
@@ -20,7 +20,8 @@ services:
     environment:
       HOME: /tmp
     volumes:
-      - ./registry:/work/registry:ro
+      - ./organization:/work/organization:ro
+      - ./product:/work/product:ro
       - ./.weaver.toml:/work/.weaver.toml:ro
     ports:
       - "4320:4320"
@@ -33,10 +34,10 @@ services:
   # The broker on the device.
   collector:
     image: otel/opentelemetry-collector-contrib:0.166.0
-    command: ["--config=/etc/otelcol/otelcol.yaml", "--config=/etc/otelcol/generated/collector.export.filter.yaml"]
+    command: ["--config=/etc/otelcol/otelcol.yaml", "--config=/etc/otelcol/generated/export.filter.yaml"]
     volumes:
-      - ./collector/otelcol.yaml:/etc/otelcol/otelcol.yaml:ro
-      - ./generated:/etc/otelcol/generated:ro
+      - ./stack/collector/otelcol.yaml:/etc/otelcol/otelcol.yaml:ro
+      - ./generated/collector:/etc/otelcol/generated:ro
       - ./out:/out
     ports:
       - "4317:4317"
@@ -53,8 +54,8 @@ services:
       - --storage.tsdb.path=/prometheus
       - --web.enable-otlp-receiver
     volumes:
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./generated:/etc/prometheus/generated:ro
+      - ./stack/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./generated/prometheus:/etc/prometheus/generated:ro
     ports:
       - "9090:9090"
 

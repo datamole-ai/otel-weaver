@@ -27,8 +27,8 @@ The demonstrator has three levels:
 | Level | Folder | Content |
 |---|---|---|
 | 1 | OpenTelemetry semantic conventions v1.45.0 (downloaded) | Standard names such as `service.name` and `device.id` |
-| 2 | [registry/organization/](registry/organization/) | What all products share: the device identity and `organization.subsystem.name` |
-| 3 | [registry/product-1.0/](registry/product-1.0/) | The specification of one product |
+| 2 | [organization/registry/](organization/registry/) | What all products share: the device identity and `organization.subsystem.name` |
+| 3 | [product/registry-1.0/](product/registry-1.0/) | The specification of one product |
 
 Each level has a `manifest.yaml` that gives its `schema_url` and its dependency on the level above.
 
@@ -36,14 +36,16 @@ Each level has a `manifest.yaml` that gives its `schema_url` and its dependency 
 
 **Files to open.**
 
-- [registry/organization/common.yaml](registry/organization/common.yaml): the shared attribute and the two shared classes.
-- [registry/product-1.0/product.yaml](registry/product-1.0/product.yaml): the product attributes, two metrics and one event. In the attribute list of a metric (lines 50 to 55), `ref: product.group.name` points to the same file and `ref: organization.subsystem.name` points one level up. The syntax is the same.
-- [registry/product-1.0/resource.yaml](registry/product-1.0/resource.yaml): the identity that every producer must send.
+- [organization/registry/common.yaml](organization/registry/common.yaml): the shared attribute and the two shared classes.
+- [product/registry-1.0/attributes.yaml](product/registry-1.0/attributes.yaml): the attributes that the product defines.
+- [product/registry-1.0/metrics.yaml](product/registry-1.0/metrics.yaml): two metrics. In the attribute list of the first metric (lines 15 to 20), `ref: product.group.name` points to the product registry and `ref: organization.subsystem.name` points one level up. The syntax is the same.
+- [product/registry-1.0/events.yaml](product/registry-1.0/events.yaml): one event.
+- [product/registry-1.0/resource.yaml](product/registry-1.0/resource.yaml): the identity that every producer must send.
 
 **Try it.**
 
 1. Run `.\demo.ps1 check`. Both registries pass.
-2. Make a typo in one `ref` in `registry/product-1.0/product.yaml` and run it again. Weaver reports that the reference does not resolve. Fix the typo.
+2. Make a typo in one `ref` in `product/registry-1.0/metrics.yaml` and run it again. Weaver reports that the reference does not resolve. Fix the typo.
 
 ## Stop 2: the policy
 
@@ -62,10 +64,10 @@ deny contains organization_finding("organization_owner_missing", ...) if {
 
 Read it as: "for some signal `s` among the metrics and events, if `s` has no owner, add a finding". All lines of the body must hold. `some s in ...` tries every signal, so one rule gives one finding per signal that breaks it. The line `package after_resolution` at the top of the file means that the rule sees the resolved registry, with every `ref` replaced by its full definition.
 
-**Two layers.** The check runs with `-p policies/organization -p policies/product`, and Weaver combines both folders.
+**Two layers.** The check runs with `-p organization/policies -p product/policies`, and Weaver combines both folders.
 
-- [policies/organization/organization.rego](policies/organization/organization.rego) is the organization policy. It requires an owner, a valid export class, limits for a parameter with limits, and the subsystem for every parameter. It knows only the names of the organization registry.
-- [policies/product/product.rego](policies/product/product.rego) is the product policy. It requires the group name and the parameter name on every `product.*` metric.
+- [organization/policies/organization.rego](organization/policies/organization.rego) is the organization policy. It requires an owner, a valid export class, limits for a parameter with limits, and the subsystem for every parameter. It knows only the names of the organization registry.
+- [product/policies/product.rego](product/policies/product.rego) is the product policy. It requires the group name and the parameter name on every `product.*` metric.
 
 In a real repository the organization policy lives once, next to the organization registry. A product adds a policy only if it has rules of its own. Three details matter:
 
@@ -75,7 +77,7 @@ In a real repository the organization policy lives once, next to the organizatio
 
 **Try it.**
 
-1. Delete `owner: power-team` in [registry/product-1.0/product.yaml](registry/product-1.0/product.yaml) and run `.\demo.ps1 check`. You get `organization_owner_missing` and exit code 1.
+1. Delete `owner: power-team` in [product/registry-1.0/metrics.yaml](product/registry-1.0/metrics.yaml) and run `.\demo.ps1 check`. You get `organization_owner_missing` and exit code 1.
 2. Put the line back, delete the `ref` to `product.parameter.name` in one metric, and run the check again. You get `product_attribute_missing`.
 3. Restore the file.
 
@@ -88,25 +90,25 @@ The exit code is the whole mechanism of "checks on every change". The pipeline r
 The command behind `.\demo.ps1 generate` is:
 
 ```powershell
-.\weaver.ps1 registry generate -r registry/product-1.0 --v2 --templates templates ops generated
+.\weaver.ps1 registry generate -r product/registry-1.0 --v2 --templates organization/templates prometheus generated/prometheus
 ```
 
-`ops` is the target, which is the folder [templates/registry/ops/](templates/registry/ops/), and `generated` is the output folder.
+`prometheus` is the target, which is the folder [organization/templates/registry/prometheus/](organization/templates/registry/prometheus/), and `generated/prometheus` is the output folder. There is one target per tool that consumes the output: `prometheus`, `collector` and `docs`. The step runs the command once for each.
 
 **The three outputs.**
 
 | File | Template | Purpose |
 |---|---|---|
-| `generated/prometheus.alerts.yaml` | [prometheus.alerts.yaml.j2](templates/registry/ops/prometheus.alerts.yaml.j2) | Alert rules for Prometheus, one per limit in the registry. The owner becomes a label of the alert. |
-| `generated/collector.export.filter.yaml` | [collector.export.filter.yaml.j2](templates/registry/ops/collector.export.filter.yaml.j2) | A Collector processor that drops every metric and event whose name is not registered with an export class. |
-| `generated/catalog.md` | [catalog.md.j2](templates/registry/ops/catalog.md.j2) | The documentation for people. |
+| `generated/prometheus/alerts.yaml` | [alerts.yaml.j2](organization/templates/registry/prometheus/alerts.yaml.j2) | Alert rules for Prometheus, one per limit in the registry. The owner becomes a label of the alert. |
+| `generated/collector/export.filter.yaml` | [export.filter.yaml.j2](organization/templates/registry/collector/export.filter.yaml.j2) | A Collector processor that drops every metric and event whose name is not registered with an export class. |
+| `generated/docs/catalog.md` | [catalog.md.j2](organization/templates/registry/docs/catalog.md.j2) | The documentation for people. |
 
-[weaver.yaml](templates/registry/ops/weaver.yaml) in the same folder lists the templates and the names of the output files.
+Each target folder has a `weaver.yaml` that lists its templates and the names of the output files. The templates belong to the organization level, so every product gets the same outputs. [examples/generated/](examples/generated/) holds a copy of the three outputs for readers who do not run the demonstrator.
 
 **Try it.**
 
 1. Run `.\demo.ps1 generate` and open the three files in `generated/`.
-2. Compare `generated/prometheus.alerts.yaml` with the limits in [registry/product-1.0/product.yaml](registry/product-1.0/product.yaml). The supply voltage has two levels with a minimum and a maximum, which gives four rules. The used storage has two levels with a maximum only, which gives two rules.
+2. Compare `generated/prometheus/alerts.yaml` with the limits in [product/registry-1.0/metrics.yaml](product/registry-1.0/metrics.yaml). The supply voltage has two levels with a minimum and a maximum, which gives four rules. The used storage has two levels with a maximum only, which gives two rules.
 3. Change one limit, generate again and see the rule change. Set it back.
 
 **What to notice.**
@@ -128,9 +130,9 @@ Live-check can also read recorded telemetry from a file or from standard input a
 
 **The setup.** [docker-compose.yaml](docker-compose.yaml) runs three containers:
 
-- The simulator [tools/simulate.py](tools/simulate.py) plays four producers and sends to the Collector.
-- The Collector plays the broker. It sends a copy of everything to Weaver ([collector/otelcol.yaml](collector/otelcol.yaml), exporter `otlp/weaver`).
-- Weaver runs live-check against `registry/product-1.0`.
+- The simulator [stack/simulate.py](stack/simulate.py) plays four producers and sends to the Collector.
+- The Collector plays the broker. It sends a copy of everything to Weaver ([stack/collector/otelcol.yaml](stack/collector/otelcol.yaml), exporter `otlp/weaver`).
+- Weaver runs live-check against `product/registry-1.0`.
 
 Weaver returns the findings in two ways. The report on port 4320 is a summary of one session. With the option `--emit-otlp-logs`, Weaver also sends every finding as an OTLP log record back to the Collector, which writes them to `out/findings.jsonl`.
 
@@ -162,7 +164,7 @@ Weaver returns the findings in two ways. The report on port 4320 is a summary of
 
 **Concept.** The Collector has two kinds of pipelines over the same input. The local pipelines have no filter, so everything is accepted and kept in `out/local.jsonl`. The export pipelines pass the data through the generated processor `filter/registered_only`, and write to `out/export.jsonl`. That file stands for the destination outside the device.
 
-The Collector starts with two configuration files and merges them. [collector/otelcol.yaml](collector/otelcol.yaml) is written by hand and names the processor. `generated/collector.export.filter.yaml` defines it.
+The Collector starts with two configuration files and merges them. [stack/collector/otelcol.yaml](stack/collector/otelcol.yaml) is written by hand and names the processor. `generated/collector/export.filter.yaml` defines it.
 
 **Try it.**
 
@@ -201,7 +203,7 @@ The Collector starts with two configuration files and merges them. [collector/ot
 - `registry diff` describes the change for the reviewer.
 - `registry check` with `--baseline-registry` judges the change. It fails when the change breaks compatibility.
 
-**The setup.** [registry/product-1.1/](registry/product-1.1/) is the proposed version 1.1.0 of the product registry and plays the role of a pull request. It changes the unit of the supply voltage from V to mV, removes the storage metric and adds the metric `product.enclosure.temperature`. The second folder exists only because the demonstrator is not a git repository. In a real repository the baseline is the last published version.
+**The setup.** [product/registry-1.1/](product/registry-1.1/) is the proposed version 1.1.0 of the product registry and plays the role of a pull request. It changes the unit of the supply voltage from V to mV, removes the storage metric and adds the metric `product.enclosure.temperature`. The second folder exists only because the demonstrator is not a git repository. In a real repository the baseline is the last published version.
 
 **Try it.**
 

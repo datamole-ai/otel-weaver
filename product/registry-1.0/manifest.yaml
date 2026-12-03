@@ -3,4 +3,4 @@ description: Illustrative product registry. Not an agreed model.
 schema_url: https://schemas.example.com/product/1.0.0
 dependencies:
   - schema_url: https://schemas.example.com/organization/1.0.0
-    registry_path: registry/organization
+    registry_path: organization/registry

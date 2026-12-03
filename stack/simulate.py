@@ -8,9 +8,9 @@ Only the standard library is used. The producers are:
   Controller  a registered event with an undefined enum value, and an event that is not registered
 
 Usage:
-  python tools/simulate.py                 send every 2 seconds until Ctrl+C
-  python tools/simulate.py --once          send one round
-  python tools/simulate.py --fault         supply voltage below the critical limit, so the alerts fire
+  python stack/simulate.py                 send every 2 seconds until Ctrl+C
+  python stack/simulate.py --once          send one round
+  python stack/simulate.py --fault         supply voltage below the critical limit, so the alerts fire
 """
 
 import argparse

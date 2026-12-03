@@ -1,0 +1,17 @@
+file_format: definition/2
+
+# Events of the product.
+
+events:
+  - name: product.error.notification
+    brief: An error notification raised by the device software.
+    stability: stable
+    requirement_level: recommended
+    attributes:
+      - ref: product.error.code
+        requirement_level: required
+      - ref: product.error.severity
+        requirement_level: recommended
+    annotations:
+      owner: platform-team
+      export: service

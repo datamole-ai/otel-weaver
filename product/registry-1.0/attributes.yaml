@@ -1,0 +1,38 @@
+file_format: definition/2
+
+# Attributes that this product defines.
+# organization.subsystem.name is shared by all products, so the metrics only reference it
+# from the organization registry.
+
+attributes:
+  - key: product.group.name
+    type: string
+    stability: stable
+    brief: Name of the group to which the parameter belongs.
+    examples: ["PowerSupply"]
+  - key: product.parameter.name
+    type: string
+    stability: stable
+    brief: Name of the monitored parameter.
+    examples: ["Voltage"]
+    annotations:
+      legacy_source: LegacyParam
+  - key: product.error.code
+    type: int
+    stability: stable
+    brief: Error code of the error notification.
+    examples: [12345]
+  - key: product.error.severity
+    type:
+      members:
+        - id: info
+          value: "Info"
+          stability: stable
+        - id: warning
+          value: "Warning"
+          stability: stable
+        - id: error
+          value: "Error"
+          stability: stable
+    stability: stable
+    brief: Severity of the error notification.
