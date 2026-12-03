@@ -2,7 +2,7 @@
 
 This guide leads you through the demonstrator in seven stops. Each stop explains one concept of OpenTelemetry Weaver, names the files to open and gives a few things to try. The whole walk takes about 45 minutes.
 
-See [README.md](README.md) for the requirements and for the list of all steps of `demo.ps1`.
+See [stack/README.md](stack/README.md) for the requirements and for the list of all steps of `demo.ps1`.
 
 ## Before you start
 
@@ -15,6 +15,26 @@ Weaver is a command line tool. It works on a registry, which is a set of YAML fi
 - It compares two versions of the model.
 
 Weaver is a tool for build time and test time. It is not a component of the data path. On the device, the OpenTelemetry Collector moves and filters the data.
+
+These terms carry the whole guide:
+
+| Term | Meaning |
+|---|---|
+| Registry | A folder of definition files with a `manifest.yaml`. It has a version and can depend on other registries. |
+| Signal | A metric or an event. |
+| Attribute | A named value that is sent with a signal, for example the identifier of a sensor. |
+| Resource | The attributes that describe the sender of the data, for example the device. They are sent once per batch. |
+| Annotation | Free data on a definition. Weaver stores it, and only policies and templates give it a meaning. |
+| Class | A convention of the organization. A metric joins a class with an annotation, and gets rules and generated files for it. |
+| Policy | A set of rules, written in Rego, that Weaver evaluates on a registry. |
+| Target | A set of templates that produces the files for one consumer, for example Prometheus. |
+| Finding | One result of a policy or of live-check. It has a level, and the level "violation" fails the command. |
+| Baseline | The previous version of a registry, with which a change is compared. |
+| Stability | The maturity of a definition. A stable definition must not change in a breaking way. |
+
+Every command uses the flag `--v2`. It selects version 2 of the Weaver registry format, which all files here use (`file_format: definition/2`).
+
+The example is a device in the field. Several software components on it, called producers, send telemetry to one local Collector. All data may be used on the device, and only registered data may leave it. Every signal therefore has an export class in the registry, which says whether it may leave.
 
 All commands below run from the root folder of the demonstrator. `.\demo.ps1` runs the prepared steps, and `.\weaver.ps1` runs any Weaver command with the pinned release in Docker.
 
@@ -32,13 +52,13 @@ The demonstrator has three levels:
 
 Each level has a `manifest.yaml` that gives its `schema_url` and its dependency on the level above.
 
-**Placement rule.** A name belongs to the lowest level that all its users share. `product.group.name` is a concept of one product, so the product registry defines it. `organization.subsystem.name` is common to all products, so the organization registry defines it.
+**Placement rule.** A name belongs to the lowest level that all its users share. `product.sensor.id` is a concept of one product, so the product registry defines it. `organization.subsystem.name` is common to all products, so the organization registry defines it.
 
 **Files to open.**
 
-- [organization/registry/common.yaml](organization/registry/common.yaml): the shared attribute and the two shared classes.
+- [organization/registry/common.yaml](organization/registry/common.yaml): the shared attribute, the group for the identity of the sender and the group for the parameter classes.
 - [product/registry-1.0/attributes.yaml](product/registry-1.0/attributes.yaml): the attributes that the product defines.
-- [product/registry-1.0/metrics.yaml](product/registry-1.0/metrics.yaml): two metrics. In the attribute list of the first metric (lines 15 to 20), `ref: product.group.name` points to the product registry and `ref: organization.subsystem.name` points one level up. The syntax is the same.
+- [product/registry-1.0/metrics.yaml](product/registry-1.0/metrics.yaml): two metrics. In the attribute list of the first metric (lines 18 to 21), `ref: product.sensor.id` points to the product registry and `ref: organization.subsystem.name` points one level up. The syntax is the same.
 - [product/registry-1.0/events.yaml](product/registry-1.0/events.yaml): one event.
 - [product/registry-1.0/resource.yaml](product/registry-1.0/resource.yaml): the identity that every producer must send.
 
@@ -51,14 +71,15 @@ Each level has a `manifest.yaml` that gives its `schema_url` and its dependency 
 
 **Concept.** `registry check` does two things. First, Weaver checks the form: the files are valid and every `ref` resolves. Second, it runs your own rules, which are called policies. Everything that is specific to the organization belongs in a policy.
 
-**Annotations.** The block `annotations` of a metric or event is free text for Weaver. The owner, the export class, the limits and the class (`organization_class`) live there. Only the policies and the templates give them a meaning.
+**Annotations.** The block `annotations` of a metric or event is free text for Weaver. The owner, the export class, the limits and the class live there, as `owner`, `export`, `limits` and `class`. Only the policies and the templates give them a meaning. [organization/README.md](organization/README.md) lists the annotations and the classes.
 
 **How to read a rule.** The policies are written in Rego, the language of Open Policy Agent:
 
 ```rego
-deny contains organization_finding("organization_owner_missing", ...) if {
-    some s in array.concat(input.registry.metrics, input.registry.events)
+deny contains finding if {
+    some s in signals
     not s.annotations.owner
+    finding := organization_finding("organization_owner_missing", ...)
 }
 ```
 
@@ -67,7 +88,7 @@ Read it as: "for some signal `s` among the metrics and events, if `s` has no own
 **Two layers.** The check runs with `-p organization/policies -p product/policies`, and Weaver combines both folders.
 
 - [organization/policies/organization.rego](organization/policies/organization.rego) is the organization policy. It requires an owner, a valid export class, limits for a parameter with limits, and the subsystem for every parameter. It knows only the names of the organization registry.
-- [product/policies/product.rego](product/policies/product.rego) is the product policy. It requires the group name and the parameter name on every `product.*` metric.
+- [product/policies/product.rego](product/policies/product.rego) is the product policy. It requires the sensor identifier on every `product.*` metric.
 
 In a real repository the organization policy lives once, next to the organization registry. A product adds a policy only if it has rules of its own. Three details matter:
 
@@ -78,7 +99,7 @@ In a real repository the organization policy lives once, next to the organizatio
 **Try it.**
 
 1. Delete `owner: power-team` in [product/registry-1.0/metrics.yaml](product/registry-1.0/metrics.yaml) and run `.\demo.ps1 check`. You get `organization_owner_missing` and exit code 1.
-2. Put the line back, delete the `ref` to `product.parameter.name` in one metric, and run the check again. You get `product_attribute_missing`.
+2. Put the line back, delete the `ref` to `product.sensor.id` in one metric, and run the check again. You get `product_attribute_missing`.
 3. Restore the file.
 
 The exit code is the whole mechanism of "checks on every change". The pipeline runs this command and blocks the merge when the code is not 0.
@@ -114,8 +135,8 @@ Each target folder has a `weaver.yaml` that lists its templates and the names of
 **What to notice.**
 
 - The policy protects the template. The template reads the owner without a check, and this is safe only because the policy stops a registry without an owner.
-- A class is this combination: an annotation, a policy that enforces it and a template that reads it. A product team sets `organization_class: parameter_with_limits`, and the organization templates do the rest.
-- Generated files are build output. Nobody edits them, and they are not in the repository.
+- A class is this combination: an annotation, a policy that enforces it and a template that reads it. A product team sets `class: parameter_with_limits`, and the organization templates do the rest. [organization/README.md](organization/README.md) has the table of the classes: what each one requires and what it gives.
+- Generated files are build output. Nobody edits them, and the folder `generated/` is not in the repository. Only the example copy is.
 
 ## Stop 4: the live stream and live-check
 
@@ -126,13 +147,15 @@ Each target folder has a `weaver.yaml` that lists its templates and the names of
 - Port 4317 accepts OTLP over gRPC. For the Collector, Weaver looks like any other OTLP backend.
 - Port 4320 is the admin port. It serves `/health`, `/stop`, `/report` and `/shutdown` over HTTP. The report is JSON. Weaver has no web page.
 
-Live-check can also read recorded telemetry from a file or from standard input and then exit. In a test pipeline it runs only for the length of the integration tests, and this is the form to recommend to product teams.
+Live-check can also read recorded telemetry from a file or from standard input and then exit. In a test pipeline it runs only for the length of the integration tests. This form fits a development team well, because a wrong signal fails the build.
 
 **The setup.** [docker-compose.yaml](docker-compose.yaml) runs three containers:
 
-- The simulator [stack/simulate.py](stack/simulate.py) plays four producers and sends to the Collector.
 - The Collector plays the broker. It sends a copy of everything to Weaver ([stack/collector/otelcol.yaml](stack/collector/otelcol.yaml), exporter `otlp/weaver`).
 - Weaver runs live-check against `product/registry-1.0`.
+- Prometheus stores the metrics. Stop 5 uses it.
+
+The simulator [stack/simulate.py](stack/simulate.py) is a script on your machine. It plays four producers and sends to the Collector.
 
 Weaver returns the findings in two ways. The report on port 4320 is a summary of one session. With the option `--emit-otlp-logs`, Weaver also sends every finding as an OTLP log record back to the Collector, which writes them to `out/findings.jsonl`.
 
@@ -141,9 +164,9 @@ Weaver returns the findings in two ways. The report on port 4320 is a summary of
 | Producer | What it sends | What live-check says |
 |---|---|---|
 | Power | The supply voltage exactly as registered | Nothing |
-| Storage | The registered storage metric, with the unit `GiBy`, the legacy label `LegacyParam` and no parameter name | Wrong unit, unknown attribute, required attribute missing |
-| Thermal | The old name `legacy_temp_1`, and `product.group.name` as a number | Metric not registered, wrong type |
-| Controller | The registered event with the severity "Fatal", and the event `app.job.started` | Value not in the enum, event not registered |
+| Storage | The registered storage metric, with the unit `GiBy` and the old label `Sensor` in place of `product.sensor.id` | Wrong unit, unknown attribute, required attribute missing |
+| Thermal | A metric with the old name `legacy_temp_1` | Metric not registered, attribute not registered |
+| Controller | The registered event with the severity "Fatal", and the event `app.job.started` | Value not in the list (for information only), event not registered |
 
 **Try it.**
 
@@ -180,7 +203,7 @@ The Collector starts with two configuration files and merges them. [stack/collec
 
 ### The alerts
 
-**Concept.** The Collector also sends all metrics to Prometheus, which evaluates the six generated rules. Prometheus replaces the dots of the names with underscores, so the rules use names such as `product_power_supply_voltage`.
+**Concept.** The Collector also sends all metrics to Prometheus, which evaluates the six generated rules. The rules use names such as `product_power_supply_voltage`, with underscores for the dots. This works because [stack/prometheus/prometheus.yml](stack/prometheus/prometheus.yml) tells Prometheus to add no unit suffix to the names. With the default setting the series would be called `product_power_supply_voltage_volts`, and the generated rules would match nothing.
 
 **Try it.**
 
@@ -203,7 +226,7 @@ The Collector starts with two configuration files and merges them. [stack/collec
 - `registry diff` describes the change for the reviewer.
 - `registry check` with `--baseline-registry` judges the change. It fails when the change breaks compatibility.
 
-**The setup.** [product/registry-1.1/](product/registry-1.1/) is the proposed version 1.1.0 of the product registry and plays the role of a pull request. It changes the unit of the supply voltage from V to mV, removes the storage metric and adds the metric `product.enclosure.temperature`. The second folder exists only because the demonstrator is not a git repository. In a real repository the baseline is the last published version.
+**The setup.** [product/registry-1.1/](product/registry-1.1/) is the proposed version 1.1.0 of the product registry and plays the role of a pull request. It changes the unit of the supply voltage from V to mV, removes the storage metric and adds the metric `product.enclosure.temperature`. The second folder exists so that both versions can be read side by side. In a real repository the proposed version is a branch, and the baseline is the last published version.
 
 **Try it.**
 
@@ -214,7 +237,7 @@ Run `.\demo.ps1 change`. The diff lists one added and one removed metric. The co
 - The compatibility policy comes from the OpenTelemetry project. The script passes a git URL to `-p`, and Weaver downloads it. You do not write the rules for "what is a breaking change" yourself.
 - Stability decides how strict the check is. The definitions of version 1.0 are stable, so a change of the unit is a violation. For a definition with `stability: development` the same change is allowed. A removed metric is a violation in both cases.
 - The diff of v0.28.0 does not show changed fields. A reviewer who reads only the diff would miss the change from V to mV.
-- Stability supports the low entry bar. A team registers its data as `development` and can still change it. When consumers depend on a metric, the team sets it to `stable`, and the pipeline then protects the consumers. The new metric of version 1.1 shows this: it enters as `development`.
+- Stability lets a team start without a commitment. A team registers its data as `development` and can still change it. When consumers depend on a metric, the team sets it to `stable`, and a compatibility check in the pipeline then protects the consumers. The new metric of version 1.1 shows this: it enters as `development`.
 - To retire a metric, mark it as deprecated in the registry and keep the definition. Do not delete it.
 
 `.\demo.ps1 package` shows the publishing side. It writes the resolved registry and a manifest for the `schema_url`.
@@ -229,11 +252,11 @@ Run `.\demo.ps1 change`. The diff lists one added and one removed metric. The co
 
 **What to notice.**
 
-- The draft copies the mistakes of the stream: the unit `GiBy`, the attribute `LegacyParam` and the old temperature name.
+- The draft copies the mistakes of the stream: the unit `GiBy`, the attribute `Sensor` and the old temperature name.
 - The draft has no descriptions, owners, export classes, limits or classes. Those parts give the benefits of stops 3 and 5.
 - The draft is one flat file. A person decides what is a reference to the organization registry.
 
-The draft removes the typing, and it does not remove the thinking. The conversion of an existing model is not a Weaver feature. It would be a script of your own that writes definition files.
+The draft removes the typing, and it does not remove the thinking. Weaver also has no converter for other description formats. A script of your own would have to write the definition files.
 
 ### The MCP server
 
@@ -260,15 +283,14 @@ The draft removes the typing, and it does not remove the thinking. The conversio
 
 ## What Weaver does not do
 
-1. **Weaver is not in the data path.** The Collector lets only registered data leave, and its configuration is generated from the registry.
-2. **A class is a convention.** It consists of an annotation, a policy and a template. Weaver has no class concept.
-3. **The draft from live data is a starting list.** A person must finish it.
-4. **The export filter works on names only.** A registered metric with a wrong unit passes. Live-check reports it and does not block it.
+1. **Weaver is not in the data path.** No Collector component validates against a registry at run time. The Collector lets only registered data leave, and its configuration is generated from the registry at build time. Live-check runs next to the stream and reports, and it never blocks data.
+2. **A class is a convention.** It consists of an annotation, a policy and a template. Weaver has no class concept. The natural form, an attribute group of the organization that a product metric includes, fails across registries in v0.28.0 (open-telemetry/weaver issue 1843, fixed after this release).
+3. **The export filter works on names only.** A registered metric with a wrong unit passes. Live-check reports it and does not block it. A log record without an event name is dropped.
+4. **The draft from live data is a starting list.** `registry infer` is experimental, and a person must finish its output.
+5. **The diff does not show changed fields.** The change of the unit from V to mV appears only in the compatibility check, and only because the definition is stable.
+6. **Weaver has no users, roles or approvals.** Who may change a definition is decided by the git platform, with code owners, required reviews and required checks.
+7. **The names here use short prefixes.** The OpenTelemetry naming rules recommend a reverse domain name as the prefix of organization names, for example `com.example.`. The demonstrator uses `organization.` and `product.` to keep the examples short.
 
-## Not verified
-
-- The `infer` step and the `emit` step after the last rename of the registries.
-- The MCP server with a real AI client. A hand-written JSON-RPC session worked.
-- The throughput and memory of live-check on a real stream.
+[stack/README.md](stack/README.md) lists what is not verified in this demonstrator.
 
 Run `.\demo.ps1 down` to stop the stack.

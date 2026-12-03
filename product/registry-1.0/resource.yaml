@@ -1,5 +1,10 @@
 file_format: definition/2
 
+# The resource attributes that every producer of this product sends.
+# The list repeats the group organization.device.identity of the organization registry.
+# Weaver v0.28.0 cannot include a group of another registry (open-telemetry/weaver issue 1843, fixed after this release). When that
+# works, this file shrinks to one line of inclusion.
+
 attribute_groups:
   - id: product.resource
     visibility: public

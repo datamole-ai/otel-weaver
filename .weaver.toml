@@ -8,5 +8,6 @@ when = 'true'
 strict_attribute_groups = ["product.resource"]
 
 # Hides the findings that only say that a definition is not stable yet.
+# OpenTelemetry 1.45.0 still marks device.id and device.model.identifier as "development".
 [[live-check.finding_filters]]
 exclude = ["not_stable"]

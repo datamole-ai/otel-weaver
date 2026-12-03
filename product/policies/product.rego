@@ -3,12 +3,19 @@ package after_resolution
 import rego.v1
 
 # Product policy. It runs in addition to the organization policy.
-# Every metric of the product carries the group name and the parameter name.
-deny contains product_finding("product_attribute_missing", sprintf("Metric '%s' must reference '%s'", [m.name, key]), {"metric": m.name, "attribute": key}) if {
+#
+# Rules:
+#   product_attribute_missing   every metric of the product references the sensor
+
+deny contains finding if {
 	some m in input.registry.metrics
 	startswith(m.name, "product.")
-	some key in {"product.group.name", "product.parameter.name"}
-	not key in {a.key | some a in m.attributes}
+	not "product.sensor.id" in {a.key | some a in m.attributes}
+	finding := product_finding(
+		"product_attribute_missing",
+		sprintf("Metric '%s' must reference 'product.sensor.id'", [m.name]),
+		{"metric": m.name, "attribute": "product.sensor.id"}
+	)
 }
 
 product_finding(id, message, context) := {

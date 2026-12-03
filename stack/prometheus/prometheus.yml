@@ -5,6 +5,8 @@ global:
 
 otlp:
   # Keeps the metric name of the registry: dots become underscores, no unit suffix.
+  # The generated alert rules rely on this. With the default strategy Prometheus adds a unit
+  # suffix (for example _volts), and the rules would match nothing.
   translation_strategy: UnderscoreEscapingWithoutSuffixes
   promote_resource_attributes:
     - service.name

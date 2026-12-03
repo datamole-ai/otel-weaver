@@ -5,18 +5,11 @@ file_format: definition/2
 # from the organization registry.
 
 attributes:
-  - key: product.group.name
+  - key: product.sensor.id
     type: string
     stability: stable
-    brief: Name of the group to which the parameter belongs.
-    examples: ["PowerSupply"]
-  - key: product.parameter.name
-    type: string
-    stability: stable
-    brief: Name of the monitored parameter.
-    examples: ["Voltage"]
-    annotations:
-      legacy_source: LegacyParam
+    brief: Identifier of the sensor that measured the value. A device can have several sensors for one metric.
+    examples: ["psu-1", "disk-1"]
   - key: product.error.code
     type: int
     stability: stable

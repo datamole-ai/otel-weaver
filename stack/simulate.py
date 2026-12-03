@@ -3,7 +3,7 @@
 Only the standard library is used. The producers are:
 
   Power       conforms to the registry (supply voltage)
-  Storage     registered metric, but with the unit 'GiBy' and the legacy label 'LegacyParam'
+  Storage     registered metric, but with the unit 'GiBy' and the legacy label 'Sensor'
   Thermal     a metric that is not registered (old name)
   Controller  a registered event with an undefined enum value, and an event that is not registered
 
@@ -21,6 +21,7 @@ import urllib.request
 
 SCHEMA_URL = "https://schemas.example.com/product/1.0.0"
 DEVICE_ID = "DEV-0001"
+DEVICE_MODEL = "model-a"
 
 
 def attr(key, value):
@@ -32,7 +33,11 @@ def attr(key, value):
 
 
 def resource(service):
-    return {"attributes": [attr("service.name", service), attr("device.id", DEVICE_ID)]}
+    return {"attributes": [
+        attr("service.name", service),
+        attr("device.id", DEVICE_ID),
+        attr("device.model.identifier", DEVICE_MODEL),
+    ]}
 
 
 def gauge(name, unit, value, attributes, now):
@@ -45,13 +50,13 @@ def metrics_payload(now, fault):
     voltage += random.uniform(-0.05, 0.05)
     power = gauge(
         "product.power_supply.voltage", "V", round(voltage, 3),
-        {"product.group.name": "PowerSupply", "product.parameter.name": "Voltage", "organization.subsystem.name": "Power"}, now)
+        {"product.sensor.id": "psu-1", "organization.subsystem.name": "Power"}, now)
     storage = gauge(
         "product.storage.used", "GiBy", round(random.uniform(40, 45), 2),
-        {"product.group.name": "Storage", "LegacyParam": "Used"}, now)
+        {"Sensor": "disk-1"}, now)
     thermal = gauge(
         "legacy_temp_1", "Cel", round(random.uniform(30, 35), 1),
-        {"product.group.name": 42}, now)
+        {"channel": 1}, now)
 
     def block(service, scope, metric):
         return {
@@ -79,7 +84,7 @@ def logs_payload(now):
     }
     return {"resourceLogs": [{
         "resource": resource("Controller"),
-        "scopeLogs": [{"scope": {"name": "fluent-bit"}, "logRecords": [error_event, job]}],
+        "scopeLogs": [{"scope": {"name": "product-agent"}, "logRecords": [error_event, job]}],
     }]}
 
 

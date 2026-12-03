@@ -1,4 +1,4 @@
-name: weaver-poc
+name: weaver-demo
 services:
   # Compares a copy of the stream with the registry and reports findings.
   weaver:

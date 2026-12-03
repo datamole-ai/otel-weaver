@@ -1,5 +1,5 @@
 file_format: definition_manifest/2.0
-description: Illustrative organization registry with generic classes. Not an agreed model.
+description: Illustrative organization registry with generic classes.
 schema_url: https://schemas.example.com/organization/1.0.0
 dependencies:
   - schema_url: https://opentelemetry.io/schemas/1.45.0

@@ -3,6 +3,7 @@ file_format: definition/2
 # Level 2: what all producers share, in every product.
 # Level 1 (OpenTelemetry) is not copied. The manifest names it as a dependency.
 # A name belongs here only if a second product would use it with the same meaning.
+# organization/README.md describes the classes and what each one requires and gives.
 
 attributes:
   - key: organization.subsystem.name
@@ -11,13 +12,17 @@ attributes:
     brief: Subsystem of the device to which the signal belongs.
     examples: ["Power", "Storage", "Thermal"]
 
+# The two groups below state the intent of this level. No other file includes them yet,
+# because Weaver v0.28.0 cannot include a group of a dependency registry
+# (open-telemetry/weaver issue 1843, fixed after this release). See organization/README.md.
 attribute_groups:
-  # Class "device identity". The attributes are OpenTelemetry names.
-  # The organization registry only references them and sets the requirement levels.
-  - id: organization.class.device
+  # The identity that every producer sends as resource attributes.
+  # The attributes are OpenTelemetry names. This registry only references them
+  # and sets the requirement levels.
+  - id: organization.device.identity
     visibility: public
     stability: stable
-    brief: Class "device identity". Resource attributes that identify the device.
+    brief: Resource attributes that identify the device and the producer.
     attributes:
       - ref: device.id
         requirement_level: required
@@ -26,11 +31,12 @@ attribute_groups:
       - ref: service.name
         requirement_level: required
 
-  # Class "component signal". Every metric of a parameter class names its subsystem.
-  - id: organization.class.component
+  # The attributes of the classes "parameter" and "parameter_with_limits".
+  # A metric joins a class with the annotation 'class'.
+  - id: organization.class.parameter
     visibility: public
     stability: stable
-    brief: Class "component signal". The signal names the subsystem that owns it.
+    brief: Attributes of a metric of the class "parameter" or "parameter_with_limits".
     attributes:
       - ref: organization.subsystem.name
         requirement_level: recommended

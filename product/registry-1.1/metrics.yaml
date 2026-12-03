@@ -13,14 +13,12 @@ metrics:
     stability: stable
     requirement_level: recommended
     attributes:
-      - ref: product.group.name
-        requirement_level: required
-      - ref: product.parameter.name
+      - ref: product.sensor.id
         requirement_level: required
       - ref: organization.subsystem.name
         requirement_level: recommended
     annotations:
-      organization_class: parameter_with_limits
+      class: parameter_with_limits
       owner: power-team
       export: service
       limits:
@@ -34,13 +32,11 @@ metrics:
     stability: development
     requirement_level: recommended
     attributes:
-      - ref: product.group.name
-        requirement_level: required
-      - ref: product.parameter.name
+      - ref: product.sensor.id
         requirement_level: required
       - ref: organization.subsystem.name
         requirement_level: recommended
     annotations:
-      organization_class: parameter
+      class: parameter
       owner: thermal-team
       export: service

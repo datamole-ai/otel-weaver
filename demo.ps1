@@ -11,6 +11,7 @@ $ErrorActionPreference = "Continue"
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Set-Location $PSScriptRoot
 $WeaverImage = "otel/weaver:v0.28.0"
+$script:WeaverFailed = 0   # the exit code of the last failed Weaver command
 $CompatPolicy = "https://github.com/open-telemetry/opentelemetry-weaver-packages.git[policies/check/backwards-compatibility]"
 
 function Write-Title([string]$Text) { Write-Host ""; Write-Host "== $Text" -ForegroundColor Cyan }
@@ -40,7 +41,7 @@ function Invoke-Weaver {
     }
     $lines | ForEach-Object { Write-Host $_ }
     if ($code -eq 0) { Write-Host "exit code 0" -ForegroundColor Green } else { Write-Host "exit code $code" -ForegroundColor Red }
-    $script:WeaverExit = $code
+    if ($code -ne 0) { $script:WeaverFailed = $code }
 }
 
 function Step-Check {
@@ -132,7 +133,7 @@ function Step-Change {
 function Step-Emit {
     Write-Title "Weaver emits one conforming example of every registered signal"
     Write-Host "> weaver registry emit -r product/registry-1.0 --v2 --endpoint http://collector:4317" -ForegroundColor DarkGray
-    docker run --rm --network weaver-poc_default -e HOME=/tmp -v "${PSScriptRoot}:/work" -w /work $WeaverImage registry emit -r product/registry-1.0 --v2 --endpoint http://collector:4317 2>&1 | Select-Object -Last 3
+    docker run --rm --network weaver-demo_default -e HOME=/tmp -v "${PSScriptRoot}:/work" -w /work $WeaverImage registry emit -r product/registry-1.0 --v2 --endpoint http://collector:4317 2>&1 | Select-Object -Last 3
     Start-Sleep -Seconds 3
 }
 
@@ -164,11 +165,13 @@ function Step-All {
     Step-Check; Step-Up; Step-Send; Step-Findings; Step-Report; Step-Export; Step-Alerts
     $script:Fault = $true; Step-Send; Step-Alerts
     Step-Change; Step-Package
+    # Back to normal values, so that no alert stays active after the run.
+    $script:Fault = $false; Step-Send
 }
 
 switch ($Step.ToLower()) {
-    "check"    { Step-Check }
-    "generate" { Step-Generate }
+    "check"    { Step-Check; exit $script:WeaverFailed }
+    "generate" { Step-Generate; exit $script:WeaverFailed }
     "up"       { Step-Up }
     "send"     { Step-Send }
     "findings" { Step-Findings }
@@ -176,7 +179,7 @@ switch ($Step.ToLower()) {
     "export"   { Step-Export }
     "alerts"   { Step-Alerts }
     "infer"    { Step-Infer }
-    "change"   { Step-Change }
+    "change"   { Step-Change; exit $script:WeaverFailed }
     "emit"     { Step-Emit }
     "package"  { Step-Package }
     "mcp"      { Step-Mcp }
@@ -187,7 +190,7 @@ switch ($Step.ToLower()) {
         Write-Host @"
 Usage: .\demo.ps1 <step> [-Fault] [-Rounds n] [-Raw]
 
-  check      check the organization and the product registry, with the organization policy
+  check      check the organization and the product registry, with both policies
   generate   generate alert rules, the export filter and the catalog page
   up         generate, then start the Collector, Weaver live-check and Prometheus
   send       send simulated telemetry (-Fault: supply voltage below the limit)

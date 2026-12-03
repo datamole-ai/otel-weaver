@@ -1,8 +1,11 @@
 file_format: definition/2
 
 # Metrics of the product.
-# The class attributes are referenced one by one, because Weaver v0.28.0 cannot include
-# an attribute group of another registry (issue 1843). The policies check the references.
+# A metric joins a class of the organization with the annotation 'class'.
+# organization/README.md lists what each class requires and what it gives.
+# The class attribute organization.subsystem.name is referenced directly, because
+# Weaver v0.28.0 cannot include an attribute group of another registry (open-telemetry/weaver issue 1843, fixed after this release).
+# The organization policy checks the reference.
 
 metrics:
   - name: product.power_supply.voltage
@@ -12,14 +15,12 @@ metrics:
     stability: stable
     requirement_level: recommended
     attributes:
-      - ref: product.group.name
-        requirement_level: required
-      - ref: product.parameter.name
+      - ref: product.sensor.id
         requirement_level: required
       - ref: organization.subsystem.name
         requirement_level: recommended
     annotations:
-      organization_class: parameter_with_limits
+      class: parameter_with_limits
       owner: power-team
       export: service
       limits:
@@ -33,14 +34,12 @@ metrics:
     stability: stable
     requirement_level: recommended
     attributes:
-      - ref: product.group.name
-        requirement_level: required
-      - ref: product.parameter.name
+      - ref: product.sensor.id
         requirement_level: required
       - ref: organization.subsystem.name
         requirement_level: recommended
     annotations:
-      organization_class: parameter_with_limits
+      class: parameter_with_limits
       owner: storage-team
       export: service
       limits:
