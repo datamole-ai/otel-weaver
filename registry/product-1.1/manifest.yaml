@@ -1,0 +1,6 @@
+file_format: definition_manifest/2.0
+description: Proposed next version of the product registry. Used to demonstrate the checks on a change.
+schema_url: https://schemas.example.com/product/1.1.0
+dependencies:
+  - schema_url: https://schemas.example.com/organization/1.0.0
+    registry_path: registry/organization

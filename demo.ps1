@@ -2,9 +2,8 @@
 # Requires Docker Desktop and Python 3. Works in Windows PowerShell 5.1 and PowerShell 7.
 param(
     [Parameter(Position = 0)][string]$Step = "help",
-    [switch]$Fault,       # send: battery voltage below the critical limit
+    [switch]$Fault,       # send: supply voltage below the critical limit
     [int]$Rounds = 5,     # send: number of rounds
-    [switch]$Stable,      # change: treat all definitions as stable
     [switch]$Raw          # show the full Weaver output, with all upstream warnings
 )
 
@@ -45,16 +44,16 @@ function Invoke-Weaver {
 }
 
 function Step-Check {
-    Write-Title "Level 2: core registry (what all products share), depends on OpenTelemetry 1.45.0"
-    Invoke-Weaver registry check -r registry/core --v2
-    Write-Title "Level 3: product registry, checked with the company policy and the product policy"
-    Invoke-Weaver registry check -r registry/hm --v2 -p policies/acme -p policies/hm
+    Write-Title "Level 2: organization registry (what all products share), depends on OpenTelemetry 1.45.0"
+    Invoke-Weaver registry check -r registry/organization --v2
+    Write-Title "Level 3: product registry, checked with the organization policy and the product policy"
+    Invoke-Weaver registry check -r registry/product-1.0 --v2 -p policies/organization -p policies/product
 }
 
 function Step-Generate {
     Write-Title "Generate alert rules, the export filter and the catalog page from the registry"
     New-Item -ItemType Directory -Force generated, out | Out-Null
-    Invoke-Weaver registry generate -r registry/hm --v2 --templates templates ops generated
+    Invoke-Weaver registry generate -r registry/product-1.0 --v2 --templates templates ops generated
     Get-ChildItem generated | ForEach-Object { Write-Host ("  generated/" + $_.Name) }
 }
 
@@ -120,46 +119,32 @@ function Step-Infer {
 }
 
 function Step-Change {
-    Write-Title "A proposed change: registry/hm-next (0.2.0) against registry/hm (0.1.0)"
-    Write-Host "The change sets the unit of the battery voltage to mV, removes the pressure metric and adds a stage metric."
-    Invoke-Weaver registry diff -r registry/hm-next --baseline-registry registry/hm --v2
-    if ($Stable) {
-        Write-Title "The same check when both versions are marked 'stable' (copies in out/stable)"
-        Remove-Item -Recurse -Force out/stable -ErrorAction SilentlyContinue
-        foreach ($name in "core", "hm", "hm-next") {
-            New-Item -ItemType Directory -Force "out/stable/$name" | Out-Null
-            Get-ChildItem "registry/$name" -Filter *.yaml | ForEach-Object {
-                $content = [IO.File]::ReadAllText($_.FullName) -replace "stability: development", "stability: stable" -replace "registry_path: registry/core", "registry_path: out/stable/core"
-                [IO.File]::WriteAllText((Join-Path $PSScriptRoot "out/stable/$name/$($_.Name)"), $content)
-            }
-        }
-        Invoke-Weaver registry check -r out/stable/hm-next --baseline-registry out/stable/hm --v2 -p $CompatPolicy
-    } else {
-        Write-Title "Compatibility policy of the OpenTelemetry project. Exit code 1 blocks the merge."
-        Invoke-Weaver registry check -r registry/hm-next --baseline-registry registry/hm --v2 -p $CompatPolicy
-        Write-Host "The unit change is not reported, because the metric has the stability 'development'. Run '.\demo.ps1 change -Stable'."
-    }
+    Write-Title "A proposed change: registry/product-1.1 (1.1.0) against registry/product-1.0 (1.0.0)"
+    Write-Host "The change sets the unit of the supply voltage to mV, removes the storage metric and adds a temperature metric."
+    Invoke-Weaver registry diff -r registry/product-1.1 --baseline-registry registry/product-1.0 --v2
+    Write-Title "Compatibility policy of the OpenTelemetry project. Exit code 1 blocks the merge."
+    Invoke-Weaver registry check -r registry/product-1.1 --baseline-registry registry/product-1.0 --v2 -p $CompatPolicy
 }
 
 function Step-Emit {
     Write-Title "Weaver emits one conforming example of every registered signal"
-    Write-Host "> weaver registry emit -r registry/hm --v2 --endpoint http://collector:4317" -ForegroundColor DarkGray
-    docker run --rm --network weaver-poc_default -e HOME=/tmp -v "${PSScriptRoot}:/work" -w /work $WeaverImage registry emit -r registry/hm --v2 --endpoint http://collector:4317 2>&1 | Select-Object -Last 3
+    Write-Host "> weaver registry emit -r registry/product-1.0 --v2 --endpoint http://collector:4317" -ForegroundColor DarkGray
+    docker run --rm --network weaver-poc_default -e HOME=/tmp -v "${PSScriptRoot}:/work" -w /work $WeaverImage registry emit -r registry/product-1.0 --v2 --endpoint http://collector:4317 2>&1 | Select-Object -Last 3
     Start-Sleep -Seconds 3
 }
 
 function Step-Package {
     Write-Title "Package the registry for publishing at its schema_url (out/package)"
-    Invoke-Weaver registry package -r registry/hm --v2 -o out/package --resolved-registry-uri https://schemas.acme.example/hm/0.1.0/resolved.yaml
+    Invoke-Weaver registry package -r registry/product-1.0 --v2 -o out/package --resolved-registry-uri https://schemas.example.com/product/1.0.0/resolved.yaml
     if (Test-Path out/package/manifest.yaml) { Get-Content out/package/manifest.yaml }
 }
 
 function Step-Mcp {
     Write-Title "MCP server on the registry"
     Write-Host "The file .mcp.json registers the server 'weaver' for Claude Code in this folder."
-    Write-Host "Start Claude Code here and ask, for example: 'What does hm.battery.voltage mean and who owns it?'"
+    Write-Host "Start Claude Code here and ask, for example: 'What does product.power_supply.voltage mean and who owns it?'"
     Write-Host "Manual start (JSON-RPC on standard input and output):"
-    Write-Host "  .\weaver.ps1 registry mcp -r registry/hm --v2"
+    Write-Host "  .\weaver.ps1 registry mcp -r registry/product-1.0 --v2"
 }
 
 function Step-Down {
@@ -197,18 +182,18 @@ switch ($Step.ToLower()) {
     "all"      { Step-All }
     default {
         Write-Host @"
-Usage: .\demo.ps1 <step> [-Fault] [-Rounds n] [-Stable] [-Raw]
+Usage: .\demo.ps1 <step> [-Fault] [-Rounds n] [-Raw]
 
-  check      check the core and the product registry, with the company policy
+  check      check the organization and the product registry, with the organization policy
   generate   generate alert rules, the export filter and the catalog page
   up         generate, then start the Collector, Weaver live-check and Prometheus
-  send       send simulated telemetry (-Fault: battery voltage below the limit)
+  send       send simulated telemetry (-Fault: supply voltage below the limit)
   findings   show the findings of Weaver per producer
   report     show the live-check report with the registry coverage
   export     compare the local file with the export file
   alerts     show the state of the generated alert rules in Prometheus
   infer      let Weaver draft a registry from the live stream
-  change     diff and compatibility check of a proposed change (-Stable)
+  change     diff and compatibility check of a proposed change
   emit       let Weaver send one conforming example of every signal
   package    package the registry for publishing
   mcp        how to use the MCP server

@@ -5,7 +5,7 @@
 id = "match.resource"
 sample_type = "resource"
 when = 'true'
-strict_attribute_groups = ["acme.hm.resource"]
+strict_attribute_groups = ["product.resource"]
 
 # Hides the findings that only say that a definition is not stable yet.
 [[live-check.finding_filters]]

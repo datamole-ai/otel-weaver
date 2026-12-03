@@ -1,0 +1,93 @@
+file_format: definition/2
+
+# A proposed change of registry/product-1.0, as a merge request would contain it.
+# 1. The unit of product.power_supply.voltage changes from V to mV.
+# 2. The metric product.storage.used is removed.
+# 3. The metric product.enclosure.temperature is added.
+
+attributes:
+  - key: product.group.name
+    type: string
+    stability: stable
+    brief: Name of the group to which the parameter belongs.
+    examples: ["PowerSupply"]
+  - key: product.parameter.name
+    type: string
+    stability: stable
+    brief: Name of the monitored parameter.
+    examples: ["Voltage"]
+    annotations:
+      legacy_source: LegacyParam
+  - key: product.error.code
+    type: int
+    stability: stable
+    brief: Error code of the error notification.
+    examples: [12345]
+  - key: product.error.severity
+    type:
+      members:
+        - id: info
+          value: "Info"
+          stability: stable
+        - id: warning
+          value: "Warning"
+          stability: stable
+        - id: error
+          value: "Error"
+          stability: stable
+    stability: stable
+    brief: Severity of the error notification.
+
+metrics:
+  - name: product.power_supply.voltage
+    brief: Supply voltage.
+    instrument: gauge
+    unit: mV
+    stability: stable
+    requirement_level: recommended
+    attributes:
+      - ref: product.group.name
+        requirement_level: required
+      - ref: product.parameter.name
+        requirement_level: required
+      - ref: organization.subsystem.name
+        requirement_level: recommended
+    annotations:
+      organization_class: parameter_with_limits
+      owner: power-team
+      export: service
+      limits:
+        warning: { min: 2900, max: 3600 }
+        critical: { min: 2700, max: 3800 }
+
+  - name: product.enclosure.temperature
+    brief: Temperature inside the enclosure.
+    instrument: gauge
+    unit: Cel
+    stability: development
+    requirement_level: recommended
+    attributes:
+      - ref: product.group.name
+        requirement_level: required
+      - ref: product.parameter.name
+        requirement_level: required
+      - ref: organization.subsystem.name
+        requirement_level: recommended
+    annotations:
+      organization_class: parameter
+      owner: thermal-team
+      export: service
+
+events:
+  - name: product.error.notification
+    brief: An error notification raised by the device software.
+    stability: stable
+    requirement_level: recommended
+    attributes:
+      - ref: product.error.code
+        requirement_level: required
+      - ref: product.error.severity
+        requirement_level: recommended
+    annotations:
+      owner: platform-team
+      export: service

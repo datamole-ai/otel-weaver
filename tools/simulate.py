@@ -1,16 +1,16 @@
-"""Simulates the producers on an instrument. Sends OTLP/JSON over HTTP to the Collector.
+"""Simulates the producers on a device. Sends OTLP/JSON over HTTP to the Collector.
 
 Only the standard library is used. The producers are:
 
-  Power       conforms to the registry (backup battery voltage)
-  Vacuum      registered metric, but with the unit 'mbar' and the legacy label 'LegacyParam'
-  Stage       a metric that is not registered (old name)
+  Power       conforms to the registry (supply voltage)
+  Storage     registered metric, but with the unit 'GiBy' and the legacy label 'LegacyParam'
+  Thermal     a metric that is not registered (old name)
   Controller  a registered event with an undefined enum value, and an event that is not registered
 
 Usage:
   python tools/simulate.py                 send every 2 seconds until Ctrl+C
   python tools/simulate.py --once          send one round
-  python tools/simulate.py --fault         battery voltage below the critical limit, so the alerts fire
+  python tools/simulate.py --fault         supply voltage below the critical limit, so the alerts fire
 """
 
 import argparse
@@ -19,7 +19,7 @@ import random
 import time
 import urllib.request
 
-SCHEMA_URL = "https://schemas.acme.example/hm/0.1.0"
+SCHEMA_URL = "https://schemas.example.com/product/1.0.0"
 DEVICE_ID = "DEV-0001"
 
 
@@ -44,14 +44,14 @@ def metrics_payload(now, fault):
     voltage = 2.5 if fault else 3.3
     voltage += random.uniform(-0.05, 0.05)
     power = gauge(
-        "hm.battery.voltage", "V", round(voltage, 3),
-        {"hm.event.name": "BatteryEvent", "hm.parameter.name": "BatteryVoltage", "acme.subsystem.name": "Power"}, now)
-    vacuum = gauge(
-        "hm.vacuum.pressure", "mbar", random.uniform(0.000008, 0.000012),
-        {"hm.event.name": "VacuumEvent", "LegacyParam": "Pressure"}, now)
-    stage = gauge(
-        "legacy_stage_x", "m", random.uniform(0.001, 0.002),
-        {"hm.event.name": 42}, now)
+        "product.power_supply.voltage", "V", round(voltage, 3),
+        {"product.group.name": "PowerSupply", "product.parameter.name": "Voltage", "organization.subsystem.name": "Power"}, now)
+    storage = gauge(
+        "product.storage.used", "GiBy", round(random.uniform(40, 45), 2),
+        {"product.group.name": "Storage", "LegacyParam": "Used"}, now)
+    thermal = gauge(
+        "legacy_temp_1", "Cel", round(random.uniform(30, 35), 1),
+        {"product.group.name": 42}, now)
 
     def block(service, scope, metric):
         return {
@@ -60,17 +60,17 @@ def metrics_payload(now, fault):
         }
 
     return {"resourceMetrics": [
-        block("Power", "hm-agent", power),
-        block("Vacuum", "hm-agent", vacuum),
-        block("Stage", "hm-agent", stage),
+        block("Power", "product-agent", power),
+        block("Storage", "product-agent", storage),
+        block("Thermal", "product-agent", thermal),
     ]}
 
 
 def logs_payload(now):
     error_event = {
-        "timeUnixNano": now, "eventName": "acme.error.notification", "severityText": "ERROR",
-        "body": {"stringValue": "Stage error"},
-        "attributes": [attr("acme.error.code", 12345), attr("acme.error.severity", "Fatal")],
+        "timeUnixNano": now, "eventName": "product.error.notification", "severityText": "ERROR",
+        "body": {"stringValue": "Thermal error"},
+        "attributes": [attr("product.error.code", 12345), attr("product.error.severity", "Fatal")],
     }
     job = {
         "timeUnixNano": now, "eventName": "app.job.started",
@@ -91,12 +91,12 @@ def post(endpoint, path, payload):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Simulates the producers on an instrument.")
+    parser = argparse.ArgumentParser(description="Simulates the producers on a device.")
     parser.add_argument("--endpoint", default="http://localhost:4318")
     parser.add_argument("--interval", type=float, default=2.0)
     parser.add_argument("--once", action="store_true", help="send one round and exit")
     parser.add_argument("--rounds", type=int, default=0, help="send this number of rounds and exit")
-    parser.add_argument("--fault", action="store_true", help="battery voltage below the critical limit")
+    parser.add_argument("--fault", action="store_true", help="supply voltage below the critical limit")
     args = parser.parse_args()
 
     rounds = 1 if args.once else args.rounds

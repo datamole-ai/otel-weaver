@@ -1,4 +1,4 @@
-# The Collector stands for the broker on the instrument.
+# The Collector stands for the broker on the device.
 # It accepts all data, keeps all data locally, and exports only registered data.
 
 receivers:
@@ -33,7 +33,7 @@ exporters:
     tls:
       insecure: true
     compression: none
-  # Local metric store on the instrument. It evaluates the generated alert rules.
+  # Local metric store on the device. It evaluates the generated alert rules.
   otlphttp/prometheus:
     endpoint: http://prometheus:9090/api/v1/otlp
   file/local:

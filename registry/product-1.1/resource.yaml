@@ -1,10 +1,10 @@
 file_format: definition/2
 
 attribute_groups:
-  - id: acme.hm.resource
+  - id: product.resource
     visibility: public
-    stability: development
-    brief: Resource attributes that every producer on the instrument sets.
+    stability: stable
+    brief: Resource attributes that every producer on the device sets.
     attributes:
       - ref: service.name
         requirement_level: required

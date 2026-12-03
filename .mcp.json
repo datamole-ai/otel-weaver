@@ -5,7 +5,7 @@
       "args": [
         "-NoProfile", "-ExecutionPolicy", "Bypass",
         "-File", "weaver.ps1",
-        "registry", "mcp", "-r", "registry/hm", "--v2"
+        "registry", "mcp", "-r", "registry/product-1.0", "--v2"
       ]
     }
   }

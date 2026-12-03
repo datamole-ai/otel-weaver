@@ -99,7 +99,7 @@ def export():
     local = signal_names("local.jsonl")
     exported = signal_names("export.jsonl")
     rows = [[kind, name, local[(kind, name)], exported.get((kind, name), 0),
-             "exported" if (kind, name) in exported else "stays on the instrument"]
+             "exported" if (kind, name) in exported else "stays on the device"]
             for kind, name in sorted(local)]
     if not rows:
         print("No data in out/local.jsonl. Run '.\\demo.ps1 send' first.")
