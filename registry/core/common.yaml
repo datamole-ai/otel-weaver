@@ -1,0 +1,36 @@
+file_format: definition/2
+
+# Level 2: what all producers share, in every product.
+# Level 1 (OpenTelemetry) is not copied. The manifest names it as a dependency.
+# A name belongs here only if a second product would use it with the same meaning.
+
+attributes:
+  - key: acme.subsystem.name
+    type: string
+    stability: development
+    brief: Subsystem of the instrument to which the signal belongs.
+    examples: ["Power", "Vacuum", "Stage"]
+
+attribute_groups:
+  # Class "device identity". The attributes are OpenTelemetry names.
+  # The core only references them and sets the requirement levels.
+  - id: acme.class.device
+    visibility: public
+    stability: development
+    brief: Class "device identity". Resource attributes that identify the instrument.
+    attributes:
+      - ref: device.id
+        requirement_level: required
+      - ref: device.model.identifier
+        requirement_level: recommended
+      - ref: service.name
+        requirement_level: required
+
+  # Class "component signal". Every metric of a parameter class names its subsystem.
+  - id: acme.class.component
+    visibility: public
+    stability: development
+    brief: Class "component signal". The signal names the subsystem that owns it.
+    attributes:
+      - ref: acme.subsystem.name
+        requirement_level: recommended

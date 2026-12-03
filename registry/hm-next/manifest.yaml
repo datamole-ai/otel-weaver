@@ -1,0 +1,6 @@
+file_format: definition_manifest/2.0
+description: Proposed next version of the health monitoring registry. Used to demonstrate the checks on a change.
+schema_url: https://schemas.acme.example/hm/0.2.0
+dependencies:
+  - schema_url: https://schemas.acme.example/core/0.1.0
+    registry_path: registry/core

@@ -1,0 +1,10 @@
+# Catalog of {{ ctx.schema_url }}
+
+| Signal | Kind | Unit | Owner | Export | Attributes |
+|---|---|---|---|---|---|
+{% for m in ctx.registry.metrics %}
+| `{{ m.name }}` | {{ m.instrument }} | {{ m.unit }} | {{ m.annotations.owner }} | {{ m.annotations.export }} | {% for a in m.attributes %}`{{ a.key }}` ({{ a.requirement_level }}, from {{ a.provenance.source | default("this registry") }}){{ ", " if not loop.last }}{% endfor %} |
+{% endfor %}
+{% for e in ctx.registry.events %}
+| `{{ e.name }}` | event | | {{ e.annotations.owner }} | {{ e.annotations.export }} | {% for a in e.attributes %}`{{ a.key }}`{{ ", " if not loop.last }}{% endfor %} |
+{% endfor %}

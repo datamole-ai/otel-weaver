@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "weaver": {
+      "command": "docker",
+      "args": [
+        "run", "--rm", "-i",
+        "-e", "HOME=/tmp",
+        "-v", "C:/Sources/otel-weaver:/work",
+        "-w", "/work",
+        "otel/weaver:v0.28.0",
+        "registry", "mcp", "-r", "registry/hm", "--v2"
+      ]
+    }
+  }
+}

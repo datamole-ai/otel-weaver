@@ -1,0 +1,14 @@
+# Local metric store. It receives OTLP from the Collector and evaluates
+# the alert rules that Weaver generates from the limits in the registry.
+global:
+  evaluation_interval: 5s
+
+otlp:
+  # Keeps the metric name of the registry: dots become underscores, no unit suffix.
+  translation_strategy: UnderscoreEscapingWithoutSuffixes
+  promote_resource_attributes:
+    - service.name
+    - device.id
+
+rule_files:
+  - /etc/prometheus/generated/alerts.yaml

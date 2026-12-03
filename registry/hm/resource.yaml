@@ -1,0 +1,14 @@
+file_format: definition/2
+
+attribute_groups:
+  - id: acme.hm.resource
+    visibility: public
+    stability: development
+    brief: Resource attributes that every producer on the instrument sets.
+    attributes:
+      - ref: service.name
+        requirement_level: required
+      - ref: device.id
+        requirement_level: required
+      - ref: device.model.identifier
+        requirement_level: recommended

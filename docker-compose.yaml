@@ -1,0 +1,83 @@
+name: weaver-poc
+services:
+  # Compares a copy of the stream with the registry and reports findings.
+  weaver:
+    image: otel/weaver:v0.28.0
+    working_dir: /work
+    command:
+      - registry
+      - live-check
+      - --registry=registry/hm
+      - --v2
+      - --otlp-grpc-address=0.0.0.0
+      - --otlp-grpc-port=4317
+      - --admin-port=4320
+      - --inactivity-timeout=0
+      - --emit-otlp-logs
+      - --otlp-logs-endpoint=http://collector:4317
+      - --format=json
+      - --output=http
+    environment:
+      HOME: /tmp
+    volumes:
+      - ./registry:/work/registry:ro
+      - ./.weaver.toml:/work/.weaver.toml:ro
+    ports:
+      - "4320:4320"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4320/health"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+
+  # The broker on the instrument.
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol/otelcol.yaml", "--config=/etc/otelcol/generated/export-filter.yaml"]
+    volumes:
+      - ./collector/otelcol.yaml:/etc/otelcol/otelcol.yaml:ro
+      - ./generated:/etc/otelcol/generated:ro
+      - ./out:/out
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    depends_on:
+      weaver:
+        condition: service_healthy
+
+  # Local metric store with the generated alert rules. UI on http://localhost:9090/alerts
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-otlp-receiver
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./generated:/etc/prometheus/generated:ro
+    ports:
+      - "9090:9090"
+
+  # Drafts a registry from the live stream. It takes the place of the weaver service.
+  infer:
+    image: otel/weaver:v0.28.0
+    profiles: [infer]
+    working_dir: /work
+    command:
+      - registry
+      - infer
+      - --otlp-grpc-address=0.0.0.0
+      - --otlp-grpc-port=4317
+      - --admin-port=4321
+      - --inactivity-timeout=0
+      - --output=/out/inferred
+    environment:
+      HOME: /tmp
+    user: "0:0"
+    volumes:
+      - ./out:/out
+    ports:
+      - "4321:4321"
+    networks:
+      default:
+        aliases: [weaver]

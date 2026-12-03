@@ -1,0 +1,76 @@
+# The Collector stands for the broker on the instrument.
+# It accepts all data, keeps all data locally, and exports only registered data.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # Keeps the findings of Weaver out of the copy that goes to Weaver (no loop).
+  filter/drop_weaver_findings:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'IsMatch(log.event_name, "^weaver")'
+  # Keeps only the findings of Weaver.
+  filter/only_weaver_findings:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'not IsMatch(log.event_name, "^weaver")'
+  # filter/registered_only is generated from the registry (generated/export-filter.yaml).
+
+exporters:
+  debug:
+    verbosity: basic
+  # Weaver v0.28.0 accepts only OTLP over gRPC, without TLS and without gzip.
+  otlp/weaver:
+    endpoint: weaver:4317
+    tls:
+      insecure: true
+    compression: none
+  # Local metric store on the instrument. It evaluates the generated alert rules.
+  otlphttp/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+  file/local:
+    path: /out/local.jsonl
+  file/findings:
+    path: /out/findings.jsonl
+  # Stands for the destination outside the system (for example a remote service platform).
+  file/export:
+    path: /out/export.jsonl
+
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    # Local path: everything is accepted and a copy goes to Weaver.
+    metrics:
+      receivers: [otlp]
+      exporters: [debug, file/local, otlp/weaver, otlphttp/prometheus]
+    traces:
+      receivers: [otlp]
+      exporters: [debug, otlp/weaver]
+    logs:
+      receivers: [otlp]
+      processors: [filter/drop_weaver_findings]
+      exporters: [debug, file/local, otlp/weaver]
+    # The findings of Weaver return as OTLP logs.
+    logs/findings:
+      receivers: [otlp]
+      processors: [filter/only_weaver_findings]
+      exporters: [file/findings]
+    # Export path: only registered data passes the generated filter.
+    metrics/export:
+      receivers: [otlp]
+      processors: [filter/registered_only]
+      exporters: [file/export]
+    logs/export:
+      receivers: [otlp]
+      processors: [filter/registered_only]
+      exporters: [file/export]

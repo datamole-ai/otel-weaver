@@ -1,0 +1,16 @@
+whitespace_control:
+  trim_blocks: true
+  lstrip_blocks: true
+templates:
+  - template: alerts.yaml.j2
+    filter: "."
+    application_mode: single
+    file_name: alerts.yaml
+  - template: export-filter.yaml.j2
+    filter: "."
+    application_mode: single
+    file_name: export-filter.yaml
+  - template: catalog.md.j2
+    filter: "."
+    application_mode: single
+    file_name: catalog.md
