@@ -7,12 +7,12 @@ All organization, product and signal names are fictional. The registry is an ill
 ## The idea: three levels
 
 ```mermaid
-flowchart TB
-    P["<b>Level 3: product/</b><br/>metrics, events and attributes of one product<br/>owner: the product team"]
-    G["<b>Level 2: organization/</b><br/>shared attributes, classes, policy and templates<br/>owner: the team that keeps the shared conventions"]
+flowchart LR
     O["<b>Level 1: OpenTelemetry semantic conventions</b><br/>standard names such as service.name and device.id<br/>owner: the OpenTelemetry project"]
-    P -->|depends on| G
-    G -->|depends on| O
+    G["<b>Level 2: organization/</b><br/>shared attributes, classes, policy and templates<br/>owner: the team that keeps the shared conventions"]
+    P["<b>Level 3: product/</b><br/>metrics, events and attributes of one product<br/>owner: the product team"]
+    O -->|extended by| G
+    G -->|extended by| P
 ```
 
 A product team writes only level 3. It references the names of the levels above, joins a class of the organization, and gets the checks and the generated files of the organization in return.
