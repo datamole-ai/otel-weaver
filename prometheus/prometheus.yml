@@ -11,4 +11,4 @@ otlp:
     - device.id
 
 rule_files:
-  - /etc/prometheus/generated/alerts.yaml
+  - /etc/prometheus/generated/prometheus.alerts.yaml

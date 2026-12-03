@@ -33,7 +33,7 @@ services:
   # The broker on the device.
   collector:
     image: otel/opentelemetry-collector-contrib:0.166.0
-    command: ["--config=/etc/otelcol/otelcol.yaml", "--config=/etc/otelcol/generated/export-filter.yaml"]
+    command: ["--config=/etc/otelcol/otelcol.yaml", "--config=/etc/otelcol/generated/collector.export.filter.yaml"]
     volumes:
       - ./collector/otelcol.yaml:/etc/otelcol/otelcol.yaml:ro
       - ./generated:/etc/otelcol/generated:ro

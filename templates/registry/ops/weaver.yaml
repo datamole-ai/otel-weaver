@@ -2,14 +2,14 @@ whitespace_control:
   trim_blocks: true
   lstrip_blocks: true
 templates:
-  - template: alerts.yaml.j2
+  - template: prometheus.alerts.yaml.j2
     filter: "."
     application_mode: single
-    file_name: alerts.yaml
-  - template: export-filter.yaml.j2
+    file_name: prometheus.alerts.yaml
+  - template: collector.export.filter.yaml.j2
     filter: "."
     application_mode: single
-    file_name: export-filter.yaml
+    file_name: collector.export.filter.yaml
   - template: catalog.md.j2
     filter: "."
     application_mode: single

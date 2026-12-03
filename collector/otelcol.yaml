@@ -22,7 +22,7 @@ processors:
     logs:
       log_record:
         - 'not IsMatch(log.event_name, "^weaver")'
-  # filter/registered_only is generated from the registry (generated/export-filter.yaml).
+  # filter/registered_only is generated from the registry (generated/collector.export.filter.yaml).
 
 exporters:
   debug:

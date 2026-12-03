@@ -42,7 +42,7 @@ Pinned versions: Weaver v0.28.0, Collector contrib 0.166.0, Prometheus v3.16.0, 
 | Step | Goal | What you see |
 |---|---|---|
 | `check` | One repository with three levels, checks on every change | The organization registry depends on OpenTelemetry, the product registry depends on the organization registry. The organization policy in `policies/organization` requires an owner, an export class, limits and the subsystem. The product policy in `policies/product` requires the product attributes. |
-| `generate` | Benefits from the classes without extra work | `generated/alerts.yaml`, `generated/export-filter.yaml` and `generated/catalog.md`, all written from the registry. |
+| `generate` | Benefits from the classes without extra work | `generated/prometheus.alerts.yaml`, `generated/collector.export.filter.yaml` and `generated/catalog.md`, all written from the registry. |
 | `up` | | Generates the files and starts the Collector, Weaver live-check and Prometheus. |
 | `send` | Accept all data on the device | Four producers send data. One conforms, one uses a wrong unit and a legacy label, two send signals that are not registered. |
 | `findings` | A reason to register | The findings of Weaver per producer, read from the OTLP logs that Weaver sends back. Each team gets its own list. |

@@ -97,8 +97,8 @@ The command behind `.\demo.ps1 generate` is:
 
 | File | Template | Purpose |
 |---|---|---|
-| `generated/alerts.yaml` | [alerts.yaml.j2](templates/registry/ops/alerts.yaml.j2) | Alert rules for Prometheus, one per limit in the registry. The owner becomes a label of the alert. |
-| `generated/export-filter.yaml` | [export-filter.yaml.j2](templates/registry/ops/export-filter.yaml.j2) | A Collector processor that drops every metric and event whose name is not registered with an export class. |
+| `generated/prometheus.alerts.yaml` | [prometheus.alerts.yaml.j2](templates/registry/ops/prometheus.alerts.yaml.j2) | Alert rules for Prometheus, one per limit in the registry. The owner becomes a label of the alert. |
+| `generated/collector.export.filter.yaml` | [collector.export.filter.yaml.j2](templates/registry/ops/collector.export.filter.yaml.j2) | A Collector processor that drops every metric and event whose name is not registered with an export class. |
 | `generated/catalog.md` | [catalog.md.j2](templates/registry/ops/catalog.md.j2) | The documentation for people. |
 
 [weaver.yaml](templates/registry/ops/weaver.yaml) in the same folder lists the templates and the names of the output files.
@@ -106,7 +106,7 @@ The command behind `.\demo.ps1 generate` is:
 **Try it.**
 
 1. Run `.\demo.ps1 generate` and open the three files in `generated/`.
-2. Compare `generated/alerts.yaml` with the limits in [registry/product-1.0/product.yaml](registry/product-1.0/product.yaml). The supply voltage has two levels with a minimum and a maximum, which gives four rules. The used storage has two levels with a maximum only, which gives two rules.
+2. Compare `generated/prometheus.alerts.yaml` with the limits in [registry/product-1.0/product.yaml](registry/product-1.0/product.yaml). The supply voltage has two levels with a minimum and a maximum, which gives four rules. The used storage has two levels with a maximum only, which gives two rules.
 3. Change one limit, generate again and see the rule change. Set it back.
 
 **What to notice.**
@@ -162,7 +162,7 @@ Weaver returns the findings in two ways. The report on port 4320 is a summary of
 
 **Concept.** The Collector has two kinds of pipelines over the same input. The local pipelines have no filter, so everything is accepted and kept in `out/local.jsonl`. The export pipelines pass the data through the generated processor `filter/registered_only`, and write to `out/export.jsonl`. That file stands for the destination outside the device.
 
-The Collector starts with two configuration files and merges them. [collector/otelcol.yaml](collector/otelcol.yaml) is written by hand and names the processor. `generated/export-filter.yaml` defines it.
+The Collector starts with two configuration files and merges them. [collector/otelcol.yaml](collector/otelcol.yaml) is written by hand and names the processor. `generated/collector.export.filter.yaml` defines it.
 
 **Try it.**
 
