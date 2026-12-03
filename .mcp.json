@@ -1,13 +1,10 @@
 {
   "mcpServers": {
     "weaver": {
-      "command": "docker",
+      "command": "powershell",
       "args": [
-        "run", "--rm", "-i",
-        "-e", "HOME=/tmp",
-        "-v", "C:/Sources/otel-weaver:/work",
-        "-w", "/work",
-        "otel/weaver:v0.28.0",
+        "-NoProfile", "-ExecutionPolicy", "Bypass",
+        "-File", "weaver.ps1",
         "registry", "mcp", "-r", "registry/hm", "--v2"
       ]
     }

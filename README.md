@@ -21,7 +21,7 @@ flowchart LR
 
 ## Requirements
 
-- Docker Desktop (tested with Docker 28.5.1 on Windows 11)
+- Docker Desktop on Windows
 - Python 3 (standard library only)
 - Windows PowerShell 5.1 or PowerShell 7
 - Internet access, because Weaver downloads the OpenTelemetry conventions from GitHub on every run
@@ -92,7 +92,7 @@ out/                 written by the containers
 - Explorer and `dir` show a size of 0 for the files in `out` while the Collector writes them. The content is there.
 - The filter `exclude = ["not_stable"]` in `.weaver.toml` hides these findings in the report but not in the OTLP logs. `tools/summary.py` skips them.
 - `demo.ps1` hides the warnings about the upstream OpenTelemetry files. Add `-Raw` to see the full output.
-- The path in `.mcp.json` is `C:/Sources/otel-weaver`. Change it when the folder moves.
+- `.mcp.json` starts the MCP server through `weaver.ps1` with a relative path, so the AI client must start in the root folder of the repository.
 
 ## Not verified
 
